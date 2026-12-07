@@ -102,6 +102,10 @@ export class UserService {
     return this.userRepo.findAssignable();
   }
 
+  findActiveSuperuserEmails() {
+    return this.userRepo.findActiveSuperuserEmails();
+  }
+
   summary(): Promise<UserListSummary> {
     return this.userRepo.summary();
   }

@@ -109,12 +109,58 @@ export class AuthService {
     const defaultLibraryIds = await this.appSettings.getDefaultLibraryAccessLibraryIds();
     const passwordHash = await hash(dto.password, 12);
     try {
-      return await this.registerInTransaction(dto, passwordHash, defaultLibraryIds);
+      const user = await this.registerInTransaction(dto, passwordHash, defaultLibraryIds);
+      void this.notifyAdminsOfNewUser({ id: user.id, username: user.username, name: user.name, email: dto.email ?? null }, 'password');
+      return user;
     } catch (error) {
       // Two concurrent signups for the same identifier pass the pre-checks and collide on the
       // lower(username)/lower(email) unique indexes; report the loser as a conflict, not a 500.
       if (isUniqueViolation(error)) throw new ConflictException('Registration failed');
       throw error;
+    }
+  }
+
+  /**
+   * Fire-and-forget by design: the account exists whether or not the notice arrives, and SMTP
+   * latency must not hold up registration. Failures are logged, never surfaced to the new user.
+   */
+  async notifyAdminsOfNewUser(
+    user: { id: number; username: string; name: string; email: string | null },
+    authenticationMethod: 'password' | 'oidc',
+  ): Promise<void> {
+    const event = 'auth.new_user_notice';
+    const startedAt = Date.now();
+    try {
+      if ((await this.appSettings.getValue(APP_SETTING_KEYS.NOTIFY_ADMINS_ON_NEW_USER)) !== 'true') return;
+      if (!(await this.systemMailService.isConfigured())) {
+        this.logger.debug(`[${event}] [end] userId=${user.id} outcome=mail_unconfigured - new user notice skipped`);
+        return;
+      }
+
+      const recipients = [
+        ...new Set((await this.userService.findActiveSuperuserEmails()).map((email) => email.trim().toLowerCase()).filter(Boolean)),
+      ];
+      if (recipients.length === 0) {
+        this.logger.debug(`[${event}] [end] userId=${user.id} recipientCount=0 - new user notice skipped`);
+        return;
+      }
+
+      await this.systemMailService.sendNewUserNotification(recipients, {
+        id: user.id,
+        username: user.username,
+        name: user.name,
+        email: user.email,
+        authenticationMethod,
+      });
+      this.logger.log(
+        `[${event}] [end] userId=${user.id} recipientCount=${recipients.length} method=${authenticationMethod} durationMs=${Date.now() - startedAt} - new user notice sent`,
+      );
+    } catch (error) {
+      const errorClass = error instanceof Error ? error.name : 'Error';
+      const errorMessage = sanitizeLogValue(error instanceof Error ? error.message : String(error));
+      this.logger.warn(
+        `[${event}] [fail] userId=${user.id} method=${authenticationMethod} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - new user notice failed`,
+      );
     }
   }
 

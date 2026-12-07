@@ -4,14 +4,20 @@ import { flushPromises, mount, shallowMount } from '@vue/test-utils'
 import UsersPage from '../UsersPage.vue'
 import UserRosterTable from '../components/UserRosterTable.vue'
 
-const { apiMock, authState, permState, policyState } = vi.hoisted(() => ({
+const { apiMock, authState, permState, policyState, routeState } = vi.hoisted(() => ({
   apiMock: vi.fn<(input: string, init?: RequestInit) => Promise<unknown>>(),
   authState: { userId: 1 },
   permState: { isSuperuser: true, denied: [] as string[] },
   policyState: { passwordLoginEnabled: true },
+  routeState: { query: {} as Record<string, string> },
 }))
 
 vi.mock('@/lib/api', () => ({ api: apiMock }))
+
+vi.mock('vue-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-router')>()
+  return { ...actual, useRoute: () => routeState }
+})
 
 vi.mock('@/components/ui/sheet', () => ({
   Sheet: { template: '<div><slot /></div>' },
@@ -101,6 +107,7 @@ function stubApi(overrides: StubOptions = {}) {
       return jsonResponse([{ key: 'allow_registration', value: String(overrides.allowRegistration ?? false) }])
     }
     if (input === '/api/v1/app-settings/allow_registration') return jsonResponse({ key: 'allow_registration', value: 'true' })
+    if (/\/api\/v1\/users\/\d+$/.test(input)) return jsonResponse({ ...USER, id: 99, username: 'linked', name: 'Linked Person' })
     if (/\/api\/v1\/users\/\d+\/unlock$/.test(input)) return jsonResponse({})
     if (/\/api\/v1\/users\/\d+\/reset-password$/.test(input)) return jsonResponse({ resetUrl: 'https://example.test/reset' })
     if (/\/api\/v1\/users\/\d+\/superuser$/.test(input)) return jsonResponse({})
@@ -140,6 +147,7 @@ beforeEach(() => {
   permState.denied = []
   authState.userId = 1
   policyState.passwordLoginEnabled = true
+  routeState.query = {}
   stubApi()
 })
 
@@ -229,6 +237,17 @@ describe('UsersPage self-registration toggle', () => {
 
     expect(selfRegistrationToggle(wrapper).attributes('aria-checked')).toBe('false')
     expect(wrapper.text()).toContain('Failed to update the self-registration setting')
+  })
+})
+
+describe('UsersPage user links', () => {
+  it('opens the account named in a userId link even when it is not on the current page', async () => {
+    routeState.query = { userId: '99' }
+    const wrapper = mount(UsersPage)
+    await flushPromises()
+
+    expect(apiMock).toHaveBeenCalledWith('/api/v1/users/99')
+    expect(wrapper.text()).toContain('Linked Person')
   })
 })
 

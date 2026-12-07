@@ -69,6 +69,7 @@ function makeService(dbOverrides?: Record<string, unknown>) {
     create: vi.fn(),
     incrementTokenVersion: vi.fn().mockResolvedValue(undefined),
     generatePasswordResetToken: vi.fn().mockResolvedValue({ token: 'raw-reset-token', lifetimeMinutes: 60 }),
+    findActiveSuperuserEmails: vi.fn().mockResolvedValue([]),
   };
   const config = {
     get: vi.fn().mockImplementation((key: string) => {
@@ -83,6 +84,7 @@ function makeService(dbOverrides?: Record<string, unknown>) {
   const systemMailService = {
     isConfigured: vi.fn().mockResolvedValue(true),
     sendPasswordReset: vi.fn().mockResolvedValue(undefined),
+    sendNewUserNotification: vi.fn().mockResolvedValue(undefined),
   };
   const appSettings = {
     getOidcConfig: vi.fn().mockResolvedValue({ enabled: false }),
@@ -344,6 +346,39 @@ describe('AuthService', () => {
 
       const result = await service.register({ username: 'jdoe', name: 'John Doe', password: 'P@ssw0rd!', email: 'jdoe@example.com' } as never);
       expect(result).toEqual({ id: 1, username: 'jdoe', name: 'John Doe' });
+    });
+
+    it('emails active administrators when the notice setting is enabled', async () => {
+      const { service, db, appSettings, userService, systemMailService } = makeService();
+      appSettings.getValue.mockResolvedValue('true');
+      userService.findActiveSuperuserEmails.mockResolvedValue(['Admin@Example.com', 'other@example.com']);
+      (db.query as never as Record<string, Record<string, vi.Mock>>).users.findFirst.mockResolvedValueOnce(null);
+      ((db as unknown as Record<string, unknown>).returning as vi.Mock).mockResolvedValueOnce([{ id: 1, username: 'jdoe', name: 'John Doe' }]);
+
+      await service.register({ username: 'jdoe', name: 'John Doe', password: 'P@ssw0rd!', email: 'jdoe@example.com' } as never);
+
+      await vi.waitFor(() =>
+        expect(systemMailService.sendNewUserNotification).toHaveBeenCalledWith(['admin@example.com', 'other@example.com'], {
+          id: 1,
+          username: 'jdoe',
+          name: 'John Doe',
+          email: 'jdoe@example.com',
+          authenticationMethod: 'password',
+        }),
+      );
+    });
+
+    it('skips the administrator notice when the setting is disabled', async () => {
+      const { service, db, appSettings, userService, systemMailService } = makeService();
+      appSettings.getValue.mockImplementation((key: string) => (key === 'allow_registration' ? 'true' : 'false'));
+      (db.query as never as Record<string, Record<string, vi.Mock>>).users.findFirst.mockResolvedValueOnce(null);
+      ((db as unknown as Record<string, unknown>).returning as vi.Mock).mockResolvedValueOnce([{ id: 1, username: 'jdoe', name: 'John Doe' }]);
+
+      await service.register({ username: 'jdoe', name: 'John Doe', password: 'P@ssw0rd!', email: 'jdoe@example.com' } as never);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(systemMailService.sendNewUserNotification).not.toHaveBeenCalled();
+      expect(userService.findActiveSuperuserEmails).not.toHaveBeenCalled();
     });
 
     it('reports a conflict when a concurrent signup wins the unique index race', async () => {
