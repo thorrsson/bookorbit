@@ -176,4 +176,18 @@ describe('SystemMailService', () => {
       }),
     ).rejects.toThrow(ServiceUnavailableException);
   });
+
+  it('rejects a new-account notice when SMTP delivery fails', async () => {
+    transporter.sendMail.mockRejectedValue(new Error('smtp timeout'));
+
+    await expect(
+      service.sendNewUserNotification(['admin@example.com'], {
+        id: 42,
+        username: 'jdoe',
+        name: 'John Doe',
+        email: null,
+        authenticationMethod: 'password',
+      }),
+    ).rejects.toThrow(ServiceUnavailableException);
+  });
 });

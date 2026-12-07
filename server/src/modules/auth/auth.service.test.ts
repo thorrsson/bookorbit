@@ -381,6 +381,33 @@ describe('AuthService', () => {
       expect(userService.findActiveSuperuserEmails).not.toHaveBeenCalled();
     });
 
+    it('skips the administrator notice when system mail is not configured', async () => {
+      const { service, appSettings, userService, systemMailService } = makeService();
+      appSettings.getValue.mockResolvedValue('true');
+      systemMailService.isConfigured.mockResolvedValue(false);
+
+      await service.notifyAdminsOfNewUser({ id: 1, username: 'jdoe', name: 'John Doe', email: 'jdoe@example.com' }, 'password');
+
+      expect(userService.findActiveSuperuserEmails).not.toHaveBeenCalled();
+      expect(systemMailService.sendNewUserNotification).not.toHaveBeenCalled();
+    });
+
+    it('logs and swallows administrator notice delivery failures', async () => {
+      const { service, appSettings, userService, systemMailService } = makeService();
+      appSettings.getValue.mockResolvedValue('true');
+      userService.findActiveSuperuserEmails.mockResolvedValue(['admin@example.com']);
+      systemMailService.sendNewUserNotification.mockRejectedValue(new Error('smtp timeout'));
+      const warnSpy = vi
+        .spyOn((service as unknown as { logger: { warn: (message: string) => void } }).logger, 'warn')
+        .mockImplementation(() => undefined);
+
+      await expect(
+        service.notifyAdminsOfNewUser({ id: 1, username: 'jdoe', name: 'John Doe', email: 'jdoe@example.com' }, 'password'),
+      ).resolves.toBeUndefined();
+
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('[auth.new_user_notice] [fail]'));
+    });
+
     it('reports a conflict when a concurrent signup wins the unique index race', async () => {
       const { service, db, appSettings } = makeService();
       appSettings.getValue.mockResolvedValue('true');
