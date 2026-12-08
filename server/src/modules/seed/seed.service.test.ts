@@ -50,6 +50,7 @@ describe('SeedService', () => {
     const insertedRows = db.__txInsertBuilder.values.mock.calls[0][0] as Array<{ key: string; value: string }>;
     expect(insertedRows.length).toBeGreaterThanOrEqual(14);
     expect(insertedRows).toContainEqual({ key: APP_SETTING_KEYS.ALLOW_REGISTRATION, value: 'false' });
+    expect(insertedRows).toContainEqual({ key: APP_SETTING_KEYS.NOTIFY_ADMINS_ON_NEW_USER, value: 'false' });
     expect(insertedRows).toContainEqual({ key: APP_SETTING_KEYS.OPDS_ENABLED, value: 'true' });
     expect(insertedRows).toContainEqual({ key: APP_SETTING_KEYS.CROSS_PLATFORM_PATH_SANITIZATION_ENABLED, value: 'true' });
     expect(insertedRows).toContainEqual({ key: APP_SETTING_KEYS.MAX_UPLOAD_SIZE_MB, value: '4096' });

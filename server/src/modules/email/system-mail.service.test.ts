@@ -120,4 +120,74 @@ describe('SystemMailService', () => {
     transporter.sendMail.mockRejectedValue(new Error('smtp timeout'));
     await expect(service.sendPasswordReset('user@example.com', 'User', 'raw-token', 15)).rejects.toThrow(ServiceUnavailableException);
   });
+
+  it('sends a new-account notice to every administrator address', async () => {
+    await service.sendNewUserNotification(['admin@example.com', 'owner@example.com'], {
+      id: 42,
+      username: 'jdoe',
+      name: 'John Doe',
+      email: 'jdoe@example.com',
+      authenticationMethod: 'password',
+    });
+
+    expect(transporter.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: 'TLS Library <no-reply@example.com>',
+        to: 'admin@example.com, owner@example.com',
+        subject: 'New account created: jdoe',
+        text: expect.stringContaining('http://localhost:3000/settings/admin/users?userId=42'),
+        html: expect.stringContaining('http://localhost:3000/settings/admin/users?userId=42'),
+      }),
+    );
+    expect(transporter.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: expect.stringContaining('Username: jdoe'),
+        html: expect.stringContaining('>jdoe</td>'),
+      }),
+    );
+  });
+
+  it('escapes account details in the new-account HTML', async () => {
+    await service.sendNewUserNotification(['admin@example.com'], {
+      id: 7,
+      username: '<script>alert(1)</script>',
+      name: 'A & B',
+      email: null,
+      authenticationMethod: 'oidc',
+    });
+
+    const payload = transporter.sendMail.mock.calls[0][0] as { html: string; text: string };
+    expect(payload.html).not.toContain('<script>');
+    expect(payload.html).toContain('&lt;script&gt;');
+    expect(payload.html).toContain('A &amp; B');
+    expect(payload.text).toContain('Email: Not provided');
+    expect(payload.text).toContain('Sign-in method: Single sign-on (OIDC)');
+  });
+
+  it('rejects a new-account notice when no system provider is configured', async () => {
+    repo.findSystemProvider.mockResolvedValue([]);
+    await expect(
+      service.sendNewUserNotification(['admin@example.com'], {
+        id: 42,
+        username: 'jdoe',
+        name: 'John Doe',
+        email: null,
+        authenticationMethod: 'password',
+      }),
+    ).rejects.toThrow(ServiceUnavailableException);
+  });
+
+  it('rejects a new-account notice when SMTP delivery fails', async () => {
+    transporter.sendMail.mockRejectedValue(new Error('smtp timeout'));
+
+    await expect(
+      service.sendNewUserNotification(['admin@example.com'], {
+        id: 42,
+        username: 'jdoe',
+        name: 'John Doe',
+        email: null,
+        authenticationMethod: 'password',
+      }),
+    ).rejects.toThrow(ServiceUnavailableException);
+  });
 });

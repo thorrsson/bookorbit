@@ -355,6 +355,7 @@ export class OidcService {
           resourceId: user.id,
           description: `User auto-provisioned via OIDC (issuer: ${issuer}, subject: ${claims.subject})`,
         });
+        void this.authService.notifyAdminsOfNewUser({ id: user.id, username: user.username, name: user.name, email: user.email ?? null }, 'oidc');
       }
     }
 

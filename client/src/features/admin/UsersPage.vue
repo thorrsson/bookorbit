@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { Search, TriangleAlert, UserPlus, X } from '@lucide/vue'
 import { Permission, type DefaultLibraryAccessConfig, type UserListSortField, type UserListState } from '@bookorbit/types'
 
@@ -11,6 +12,7 @@ import { formatNumber } from '@/i18n/formatters'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { useLoginOptions } from '@/features/auth/composables/useLoginOptions'
+import { useBooleanAppSetting } from './composables/useBooleanAppSetting'
 import { useUsers, type UserRow } from './composables/useUsers'
 import { useSelfRegistration } from './composables/useSelfRegistration'
 import UserFormDrawer from './UserFormDrawer.vue'
@@ -24,6 +26,7 @@ import UserRosterTable from './components/UserRosterTable.vue'
 const HEADER_ACTIONS_TARGET = '#settings-header-actions'
 
 const { t } = useI18n()
+const route = useRoute()
 const { isSuperuser, hasPermission } = usePermissions()
 const { user: currentUser } = useAuth()
 const { loginOptions, fetchLoginOptions } = useLoginOptions()
@@ -90,6 +93,14 @@ const {
   setAllowRegistration,
 } = useSelfRegistration()
 
+const {
+  enabled: notifyAdminsOnNewUser,
+  saving: savingAdminNotification,
+  error: adminNotificationError,
+  load: loadAdminNotification,
+  set: setNotifyAdminsOnNewUser,
+} = useBooleanAppSetting('notify_admins_on_new_user')
+
 const stateFilters = computed<{ value: UserListState | ''; label: string; count: number }[]>(() => [
   { value: '', label: t('adminFeature.usersPage.filters.allUsers'), count: summary.value.total },
   { value: 'admins', label: t('adminFeature.usersPage.filters.admins'), count: summary.value.admins },
@@ -125,7 +136,8 @@ const superuserConfirmLabel = computed(() => {
 onMounted(async () => {
   headerSlotAvailable.value = document.getElementById(HEADER_ACTIONS_TARGET.slice(1)) !== null
   await Promise.all([reload(), loadStatic(), fetchLoginOptions().catch(() => undefined)])
-  if (canManageAppSettings.value) await loadSelfRegistration()
+  if (canManageAppSettings.value) await Promise.all([loadSelfRegistration(), loadAdminNotification()])
+  await openLinkedUser()
 })
 
 function clearSearch() {
@@ -166,6 +178,27 @@ function openEdit(user: UserRow) {
 function openById(userId: number) {
   const match = users.value.find((user) => user.id === userId)
   if (match) openEdit(match)
+}
+
+/** Email links land here with `?userId=`; the target may be outside the current page of the roster. */
+async function openLinkedUser() {
+  const raw = route?.query?.userId
+  const userId = typeof raw === 'string' ? Number.parseInt(raw, 10) : Number.NaN
+  if (!Number.isSafeInteger(userId) || userId < 1) return
+
+  const match = users.value.find((user) => user.id === userId)
+  if (match) {
+    openEdit(match)
+    return
+  }
+
+  try {
+    const res = await api(`/api/v1/users/${userId}`)
+    if (!res.ok) return
+    openEdit((await res.json()) as UserRow)
+  } catch {
+    // A stale link should not compete with the roster's own error state.
+  }
 }
 
 const canDeleteEditingUser = computed(() => !!editingUser.value && canManage(editingUser.value))
@@ -327,6 +360,11 @@ async function onSaved(newResetUrl?: string) {
 async function toggleSelfRegistration() {
   if (savingSelfRegistration.value) return
   await setAllowRegistration(!allowRegistration.value)
+}
+
+async function toggleAdminNotification() {
+  if (savingAdminNotification.value) return
+  await setNotifyAdminsOnNewUser(!notifyAdminsOnNewUser.value)
 }
 
 function handleSort(field: UserListSortField) {
@@ -510,16 +548,21 @@ async function saveDefaultLibraryAccess() {
     <NewAccountDefaults
       v-if="showDefaults"
       :show-self-registration="canManageAppSettings && passwordLoginEnabled"
+      :show-admin-notification="canManageAppSettings"
       :show-library-defaults="canManageUserDefaults"
       :allow-registration="allowRegistration"
       :saving-self-registration="savingSelfRegistration"
       :self-registration-error="selfRegistrationError"
+      :notify-admins-on-new-user="notifyAdminsOnNewUser"
+      :saving-admin-notification="savingAdminNotification"
+      :admin-notification-error="adminNotificationError"
       :libraries="libraries"
       :selected-library-ids="defaultLibraryIds"
       :saving-library-defaults="savingDefaultLibraryAccess"
       :library-defaults-error="defaultLibraryAccessError"
       :has-library-changes="hasDefaultLibraryChanges"
       @toggle-self-registration="toggleSelfRegistration"
+      @toggle-admin-notification="toggleAdminNotification"
       @toggle-library="toggleDefaultLibrary"
       @save-library-defaults="saveDefaultLibraryAccess"
     />

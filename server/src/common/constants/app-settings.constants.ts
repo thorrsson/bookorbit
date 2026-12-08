@@ -2,6 +2,7 @@ import type { AuthorAutoEnrichmentConfig, DefaultLibraryAccessConfig, OidcAutoPr
 
 export const APP_SETTING_KEYS = {
   ALLOW_REGISTRATION: 'allow_registration',
+  NOTIFY_ADMINS_ON_NEW_USER: 'notify_admins_on_new_user',
   PASSWORD_RESET_LIFETIME_MINUTES: 'password_reset_lifetime_minutes',
   OPDS_ENABLED: 'opds_enabled',
   BOOK_DOCK_PAUSED: 'book_dock_paused',

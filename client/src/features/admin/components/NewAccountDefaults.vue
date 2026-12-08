@@ -10,10 +10,14 @@ import StatusPill from './StatusPill.vue'
 
 defineProps<{
   showSelfRegistration: boolean
+  showAdminNotification: boolean
   showLibraryDefaults: boolean
   allowRegistration: boolean
   savingSelfRegistration: boolean
   selfRegistrationError: string | null
+  notifyAdminsOnNewUser: boolean
+  savingAdminNotification: boolean
+  adminNotificationError: string | null
   libraries: UserLibrary[]
   selectedLibraryIds: Set<number>
   savingLibraryDefaults: boolean
@@ -23,6 +27,7 @@ defineProps<{
 
 const emit = defineEmits<{
   toggleSelfRegistration: []
+  toggleAdminNotification: []
   toggleLibrary: [id: number]
   saveLibraryDefaults: []
 }>()
@@ -31,6 +36,10 @@ const { t } = useI18n()
 
 function toggleSelfRegistration() {
   emit('toggleSelfRegistration')
+}
+
+function toggleAdminNotification() {
+  emit('toggleAdminNotification')
 }
 
 function toggleLibrary(id: number) {
@@ -73,6 +82,29 @@ function saveLibraryDefaults() {
             selfRegistrationError === 'save'
               ? t('adminFeature.usersPage.selfRegistration.saveError')
               : t('adminFeature.usersPage.selfRegistration.loadError')
+          }}
+        </p>
+      </div>
+
+      <div v-if="showAdminNotification" class="rounded-lg border border-border bg-card shadow-xs">
+        <div class="flex items-center gap-3 p-4">
+          <div class="min-w-0">
+            <p class="settings-label">{{ t('adminFeature.usersPage.adminNotification.label') }}</p>
+            <p class="settings-hint">{{ t('adminFeature.usersPage.adminNotification.hint') }}</p>
+          </div>
+          <ToggleSwitch
+            :model-value="notifyAdminsOnNewUser"
+            :disabled="savingAdminNotification"
+            :aria-label="t('adminFeature.usersPage.adminNotification.label')"
+            class="ms-auto shrink-0"
+            @update:model-value="toggleAdminNotification"
+          />
+        </div>
+        <p v-if="adminNotificationError" role="alert" class="px-4 pb-4 text-sm text-destructive">
+          {{
+            adminNotificationError === 'save'
+              ? t('adminFeature.usersPage.adminNotification.saveError')
+              : t('adminFeature.usersPage.adminNotification.loadError')
           }}
         </p>
       </div>

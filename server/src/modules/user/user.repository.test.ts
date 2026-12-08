@@ -892,4 +892,20 @@ describe('UserRepository', () => {
     ]);
     expect(txOnConflictDoNothing).toHaveBeenCalled();
   });
+
+  it('findActiveSuperuserEmails returns only addresses that exist', async () => {
+    const where = vi.fn().mockResolvedValue([{ email: 'admin@example.com' }, { email: null }, { email: 'owner@example.com' }]);
+    const from = vi.fn().mockReturnValue({ where });
+    select.mockReturnValue({ from });
+
+    await expect(repo.findActiveSuperuserEmails()).resolves.toEqual(['admin@example.com', 'owner@example.com']);
+    expect(select).toHaveBeenLastCalledWith({ email: schema.users.email });
+    expect(where).toHaveBeenCalledWith({
+      op: 'and',
+      clauses: [
+        { op: 'eq', left: schema.users.active, right: true },
+        { op: 'eq', left: schema.users.isSuperuser, right: true },
+      ],
+    });
+  });
 });

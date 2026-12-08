@@ -78,6 +78,7 @@ function makeService() {
   };
   const authService = {
     issueTokensForUser: vi.fn().mockResolvedValue({ accessToken: 'token', user: {} }),
+    notifyAdminsOfNewUser: vi.fn().mockResolvedValue(undefined),
   };
   const auditEvents = {
     emit: vi.fn(),
@@ -215,6 +216,22 @@ describe('OidcService', () => {
       const { service, claimExtractor } = makeService();
       claimExtractor.extract.mockReturnValue({ subject: '', username: 'u1', name: 'User One', email: 'u1@example.com', groups: [] });
       await expect(service.handleCallback(BASE_CALLBACK, {} as never)).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('notifies administrators when auto-provisioning a new account', async () => {
+      const { service, providerService, userService, authService } = makeService();
+      providerService.findByIdOrFail.mockResolvedValue({
+        ...PROVIDER,
+        autoProvision: { enabled: true, allowLocalLinking: false, defaultPermissionNames: [] },
+      });
+      userService.createOidcUser.mockResolvedValue({ id: 7 });
+      const user = { id: 7, username: 'u1', name: 'User One', email: 'u1@example.com', active: true, permissions: [] };
+      userService.findById.mockResolvedValue(user);
+      authService.issueTokensForUser.mockResolvedValue({ accessToken: 'at', user });
+
+      await service.handleCallback(BASE_CALLBACK, {} as never);
+
+      expect(authService.notifyAdminsOfNewUser).toHaveBeenCalledWith({ id: 7, username: 'u1', name: 'User One', email: 'u1@example.com' }, 'oidc');
     });
 
     it('returns login mode response for existing identity', async () => {

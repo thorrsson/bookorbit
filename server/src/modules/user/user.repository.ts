@@ -307,6 +307,14 @@ export class UserRepository {
       .orderBy(schema.users.name);
   }
 
+  async findActiveSuperuserEmails(): Promise<string[]> {
+    const rows = await this.db
+      .select({ email: schema.users.email })
+      .from(schema.users)
+      .where(and(eq(schema.users.active, true), eq(schema.users.isSuperuser, true)));
+    return rows.flatMap((row) => (row.email ? [row.email] : []));
+  }
+
   async findByUsername(username: string) {
     return this.db.query.users.findFirst({ where: eq(schema.users.username, username) });
   }

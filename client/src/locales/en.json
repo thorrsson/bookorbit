@@ -5092,6 +5092,12 @@
         "loadError": "Failed to load the self-registration setting",
         "saveError": "Failed to update the self-registration setting"
       },
+      "adminNotification": {
+        "label": "Email administrators on new accounts",
+        "hint": "Sends a notice to every active administrator with an email address. Requires a system mail server.",
+        "loadError": "Failed to load the new-account email setting",
+        "saveError": "Failed to update the new-account email setting"
+      },
       "passwordReset": {
         "label": "Password reset link lifetime (minutes)",
         "hint": "Choose 1 to 1440 minutes (up to 24 hours). Applies to new emailed and admin-generated links, including account setup links. Existing links keep their original expiry.",
