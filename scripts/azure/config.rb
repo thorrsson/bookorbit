@@ -27,7 +27,9 @@ module AzureConfig
     env = read_env(path)
     supported = %w[APP_IMAGE POSTGRES_IMAGE CADDY_IMAGE APP_URL CLIENT_URL POSTGRES_USER POSTGRES_DB POSTGRES_PASSWORD
                    JWT_SECRET SETUP_BOOTSTRAP_TOKEN EMAIL_ENCRYPTION_KEY MIGRATION_ENCRYPTION_KEY BOOK_REQUEST_ENCRYPTION_KEY
-                   PUID PGID NODE_MAX_OLD_SPACE_SIZE DATABASE_URL COMPOSE_PROFILES KOKORO_IMAGE]
+                   PUID PGID NODE_MAX_OLD_SPACE_SIZE DATABASE_URL COMPOSE_PROFILES KOKORO_IMAGE
+                   BAD_ACTOR_PROTECTION_ENABLED BAD_ACTOR_ALLOWLIST BAD_ACTOR_WINDOW_SECS BAD_ACTOR_AUTH_FAILURE_LIMIT
+                   BAD_ACTOR_NOT_FOUND_LIMIT BAD_ACTOR_REQUEST_LIMIT BAD_ACTOR_BLOCK_SECS BAD_ACTOR_MAX_BLOCK_SECS]
     unknown = env.keys - supported
     raise ArgumentError, "Unsupported runtime settings: #{unknown.join(', ')}. Only the core stack and VM Kokoro TTS are supported." unless unknown.empty?
     profiles = env.fetch('COMPOSE_PROFILES', '')
@@ -68,6 +70,8 @@ module AzureConfig
     heap = env.fetch('NODE_MAX_OLD_SPACE_SIZE', '2048')
     raise ArgumentError, 'NODE_MAX_OLD_SPACE_SIZE must be a positive number of MB.' unless /\A[1-9][0-9]*\z/.match?(heap)
 
+    validate_bad_actor_settings(env)
+
     if target == 'container-app' || (target == 'container-apps-platform' && !env.fetch('DATABASE_URL', '').empty?)
       url = URI.parse(env.fetch('DATABASE_URL', ''))
       raise ArgumentError, 'DATABASE_URL must use managed PostgreSQL with sslmode=verify-full.' unless
@@ -82,6 +86,32 @@ module AzureConfig
     env
   rescue URI::InvalidURIError
     raise ArgumentError, 'DATABASE_URL is not a valid PostgreSQL URL.'
+  end
+
+  def validate_bad_actor_settings(env)
+    enabled = env['BAD_ACTOR_PROTECTION_ENABLED']
+    if !enabled.nil? && !%w[true false 1 0 yes no on off].include?(enabled.downcase)
+      raise ArgumentError, 'BAD_ACTOR_PROTECTION_ENABLED must be one of true/false/1/0/yes/no/on/off.'
+    end
+
+    allowlist = env['BAD_ACTOR_ALLOWLIST']
+    unless allowlist.nil? || allowlist.empty?
+      allowlist.split(',', -1).each do |entry|
+        raise ArgumentError, 'BAD_ACTOR_ALLOWLIST must be a comma-separated list of IP addresses or CIDR ranges.' if entry.empty?
+
+        begin
+          IPAddr.new(entry)
+        rescue ArgumentError
+          raise ArgumentError, 'BAD_ACTOR_ALLOWLIST must be a comma-separated list of IP addresses or CIDR ranges.'
+        end
+      end
+    end
+
+    %w[BAD_ACTOR_WINDOW_SECS BAD_ACTOR_AUTH_FAILURE_LIMIT BAD_ACTOR_NOT_FOUND_LIMIT BAD_ACTOR_REQUEST_LIMIT
+       BAD_ACTOR_BLOCK_SECS BAD_ACTOR_MAX_BLOCK_SECS].each do |key|
+      next unless env.key?(key)
+      raise ArgumentError, "#{key} must be a positive integer." unless /\A[1-9][0-9]*\z/.match?(env[key])
+    end
   end
 
   def parameters(target, path, env_path)

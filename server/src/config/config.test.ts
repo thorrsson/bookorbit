@@ -1,6 +1,16 @@
 import { resolve } from 'path';
 
-import { appConfig, authConfig, dbConfig, emailConfig, fileWriteConfig, migrationConfig, oidcRuntimeConfig, storageConfig } from './config';
+import {
+  appConfig,
+  authConfig,
+  badActorConfig,
+  dbConfig,
+  emailConfig,
+  fileWriteConfig,
+  migrationConfig,
+  oidcRuntimeConfig,
+  storageConfig,
+} from './config';
 
 const ORIGINAL_ENV = process.env;
 
@@ -21,6 +31,14 @@ function resetEnv(): void {
   delete process.env.JWT_REFRESH_EXPIRES_IN;
   delete process.env.SETUP_BOOTSTRAP_TOKEN;
   delete process.env.DISABLE_LOCAL_AUTH;
+  delete process.env.BAD_ACTOR_PROTECTION_ENABLED;
+  delete process.env.BAD_ACTOR_ALLOWLIST;
+  delete process.env.BAD_ACTOR_WINDOW_SECS;
+  delete process.env.BAD_ACTOR_AUTH_FAILURE_LIMIT;
+  delete process.env.BAD_ACTOR_NOT_FOUND_LIMIT;
+  delete process.env.BAD_ACTOR_REQUEST_LIMIT;
+  delete process.env.BAD_ACTOR_BLOCK_SECS;
+  delete process.env.BAD_ACTOR_MAX_BLOCK_SECS;
   delete process.env.APP_DATA_PATH;
   delete process.env.BOOK_DOCK_PATH;
   delete process.env.LIBRARY_BROWSE_ROOT;
@@ -130,6 +148,47 @@ describe('config', () => {
       process.env.DISABLE_LOCAL_AUTH = value;
       expect(authConfig().passwordLoginEnabled).toBe(true);
     }
+  });
+
+  it('uses bad actor protection defaults and disables them in tests', () => {
+    expect(badActorConfig()).toEqual({
+      enabled: true,
+      allowlist: [],
+      windowMs: 600_000,
+      authFailureLimit: 10,
+      notFoundLimit: 20,
+      requestLimit: 1200,
+      baseBlockMs: 900_000,
+      maxBlockMs: 86_400_000,
+    });
+
+    process.env.NODE_ENV = 'test';
+    expect(badActorConfig().enabled).toBe(false);
+
+    process.env.BAD_ACTOR_PROTECTION_ENABLED = 'true';
+    expect(badActorConfig().enabled).toBe(true);
+  });
+
+  it('reads bad actor protection overrides from the environment', () => {
+    process.env.BAD_ACTOR_PROTECTION_ENABLED = 'false';
+    process.env.BAD_ACTOR_ALLOWLIST = ' 10.0.0.0/8, 192.0.2.5 ,, ::1 ';
+    process.env.BAD_ACTOR_WINDOW_SECS = '120';
+    process.env.BAD_ACTOR_AUTH_FAILURE_LIMIT = '4';
+    process.env.BAD_ACTOR_NOT_FOUND_LIMIT = '7';
+    process.env.BAD_ACTOR_REQUEST_LIMIT = '50';
+    process.env.BAD_ACTOR_BLOCK_SECS = '30';
+    process.env.BAD_ACTOR_MAX_BLOCK_SECS = '600';
+
+    expect(badActorConfig()).toEqual({
+      enabled: false,
+      allowlist: ['10.0.0.0/8', '192.0.2.5', '::1'],
+      windowMs: 120_000,
+      authFailureLimit: 4,
+      notFoundLimit: 7,
+      requestLimit: 50,
+      baseBlockMs: 30_000,
+      maxBlockMs: 600_000,
+    });
   });
 
   it('resolves the configured migration import root', () => {

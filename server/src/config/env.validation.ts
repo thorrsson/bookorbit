@@ -46,6 +46,29 @@ function trustProxyEnv() {
     .optional();
 }
 
+function badActorAllowlistEnv() {
+  return z
+    .string()
+    .trim()
+    .refine((value) => value === '' || value.split(',').every(isValidAllowlistEntry), {
+      message: 'BAD_ACTOR_ALLOWLIST must be a comma-separated list of IP addresses or CIDR ranges',
+    })
+    .optional();
+}
+
+function isValidAllowlistEntry(rawEntry: string): boolean {
+  const entry = rawEntry.trim();
+  if (!entry) return false;
+  const [address, prefix, ...rest] = entry.split('/');
+  if (rest.length > 0) return false;
+  const family = isIP(address ?? '');
+  if (!family) return false;
+  if (prefix === undefined) return true;
+  if (!/^\d+$/.test(prefix)) return false;
+  const prefixLength = Number(prefix);
+  return prefixLength >= 0 && prefixLength <= (family === 4 ? 32 : 128);
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   HOST: z
@@ -65,6 +88,29 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   SETUP_BOOTSTRAP_TOKEN: z.string().optional(),
   DISABLE_LOCAL_AUTH: booleanEnvFlag('DISABLE_LOCAL_AUTH'),
+  BAD_ACTOR_PROTECTION_ENABLED: booleanEnvFlag('BAD_ACTOR_PROTECTION_ENABLED'),
+  BAD_ACTOR_ALLOWLIST: badActorAllowlistEnv(),
+  BAD_ACTOR_WINDOW_SECS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(7 * 24 * 60 * 60)
+    .optional(),
+  BAD_ACTOR_AUTH_FAILURE_LIMIT: z.coerce.number().int().positive().max(100_000).optional(),
+  BAD_ACTOR_NOT_FOUND_LIMIT: z.coerce.number().int().positive().max(100_000).optional(),
+  BAD_ACTOR_REQUEST_LIMIT: z.coerce.number().int().positive().max(1_000_000).optional(),
+  BAD_ACTOR_BLOCK_SECS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(30 * 24 * 60 * 60)
+    .optional(),
+  BAD_ACTOR_MAX_BLOCK_SECS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(365 * 24 * 60 * 60)
+    .optional(),
   APP_DATA_PATH: z.string().default('/data'),
   COVER_SLOTS_BACKFILL_MODE: z.enum(['background', 'sync', 'skip']).optional(),
   BOOK_DOCK_PATH: z
