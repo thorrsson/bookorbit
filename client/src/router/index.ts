@@ -521,6 +521,17 @@ export const routes: RouteRecordRaw[] = [
             meta: { maxWidth: 'max-w-5xl', title: () => t('titles.system.requests') },
           },
           {
+            path: 'admin/abuse-protection',
+            name: 'settings-admin-abuse-protection',
+            component: () => import('@/features/security/AbuseProtectionPage.vue'),
+            meta: {
+              maxWidth: 'max-w-5xl',
+              requiredPermission: Permission.ManageAppSettings,
+              permissionFallback: 'settings-account-profile',
+              title: () => t('titles.admin.abuse-protection'),
+            },
+          },
+          {
             path: 'admin/audit-log',
             name: 'settings-admin-audit-log',
             component: () => import('@/features/audit/AuditLogPage.vue'),

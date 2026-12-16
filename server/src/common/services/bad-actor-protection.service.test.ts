@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 
 import { badActorConfig } from '../../config/config';
-import { BadActorProtectionService } from './bad-actor-protection.service';
+import { BAD_ACTOR_BLOCKED_EVENT, BadActorProtectionService, type BadActorBlockedEvent } from './bad-actor-protection.service';
 
 type BadActorSettings = ConfigType<typeof badActorConfig>;
 
@@ -186,5 +186,121 @@ describe('BadActorProtectionService', () => {
     expect(clients.size).toBe(10_000);
     expect(clients.has('10.0.0.0')).toBe(false);
     expect(clients.has('198.51.100.1')).toBe(true);
+  });
+
+  it('emits block events and exposes active blocks, history and limits', () => {
+    const service = makeService({ authFailureLimit: 1, baseBlockMs: 60_000, allowlist: ['192.0.2.5'] });
+    const events: BadActorBlockedEvent[] = [];
+    service.on(BAD_ACTOR_BLOCKED_EVENT, (event: BadActorBlockedEvent) => events.push(event));
+    const now = Date.now();
+
+    service.recordAuthFailure('203.0.113.10');
+
+    expect(events).toEqual([
+      {
+        ip: '203.0.113.10',
+        reason: 'auth_failure',
+        blockedAt: now,
+        blockedUntil: now + 60_000,
+        durationMs: 60_000,
+        strikes: 1,
+      },
+    ]);
+
+    const status = service.getStatus();
+    expect(status.enabled).toBe(true);
+    expect(status.config).toMatchObject({
+      windowSeconds: 60,
+      authFailureLimit: 1,
+      notFoundLimit: 3,
+      requestLimit: 10,
+      baseBlockSeconds: 60,
+      maxBlockSeconds: 300,
+      escalationWindowSeconds: 86_400,
+      allowlist: ['192.0.2.5'],
+    });
+    expect(status.summary).toEqual({ activeBlocks: 1, trackedClients: 1, blocksSinceStart: 1, manualUnblocksSinceStart: 0 });
+    expect(status.active).toEqual([
+      {
+        ip: '203.0.113.10',
+        reason: 'auth_failure',
+        blockedAt: new Date(now).toISOString(),
+        blockedUntil: new Date(now + 60_000).toISOString(),
+        retryAfterSeconds: 60,
+        strikes: 1,
+        authFailures: 1,
+        notFoundHits: 0,
+        requests: 0,
+        lastSeenAt: new Date(now).toISOString(),
+      },
+    ]);
+    expect(status.history).toEqual([
+      {
+        id: 1,
+        ip: '203.0.113.10',
+        reason: 'auth_failure',
+        blockedAt: new Date(now).toISOString(),
+        blockedUntil: new Date(now + 60_000).toISOString(),
+        durationMs: 60_000,
+        strikes: 1,
+        status: 'active',
+        unblockedAt: null,
+        unblockedBy: null,
+      },
+    ]);
+  });
+
+  it('manually unblocks an active address and records who did it', () => {
+    const service = makeService({ authFailureLimit: 1, baseBlockMs: 60_000 });
+    service.recordAuthFailure('203.0.113.10');
+    expect(service.inspectRequest('203.0.113.10').blocked).toBe(true);
+
+    expect(service.unblock(' 203.0.113.10 ', 'admin')).toEqual({ ip: '203.0.113.10', unblocked: true });
+    expect(service.inspectRequest('203.0.113.10').blocked).toBe(false);
+
+    const status = service.getStatus();
+    expect(status.summary).toMatchObject({ activeBlocks: 0, manualUnblocksSinceStart: 1 });
+    expect(status.history[0]).toMatchObject({
+      status: 'unblocked',
+      unblockedBy: 'admin',
+      unblockedAt: new Date(Date.now()).toISOString(),
+    });
+    expect(service.unblock('203.0.113.10', 'admin')).toEqual({ ip: '203.0.113.10', unblocked: false });
+    expect(service.unblock('198.51.100.9', 'admin')).toEqual({ ip: '198.51.100.9', unblocked: false });
+  });
+
+  it('does not manually unblock while protection is disabled', () => {
+    const service = makeService({ enabled: false, authFailureLimit: 1 });
+    service.recordAuthFailure('203.0.113.10');
+
+    expect(service.unblock('203.0.113.10', 'admin')).toEqual({ ip: '203.0.113.10', unblocked: false });
+  });
+
+  it('marks old blocks as expired in history', () => {
+    const service = makeService({ authFailureLimit: 1, baseBlockMs: 1_000 });
+    service.recordAuthFailure('203.0.113.10');
+
+    vi.advanceTimersByTime(1_001);
+
+    const status = service.getStatus();
+    expect(status.summary.activeBlocks).toBe(0);
+    expect(status.active).toEqual([]);
+    expect(status.history[0]?.status).toBe('expired');
+  });
+
+  it('keeps only the most recent 100 blocks in history while counting all of them', () => {
+    const service = makeService({ authFailureLimit: 1, baseBlockMs: 1_000 });
+
+    for (let i = 0; i < 105; i++) {
+      const ip = `10.0.${Math.floor(i / 256)}.${i % 256}`;
+      service.recordAuthFailure(ip);
+      service.unblock(ip, 'admin');
+    }
+
+    const status = service.getStatus();
+    expect(status.history).toHaveLength(100);
+    expect(status.history[0]?.id).toBe(105);
+    expect(status.history.at(-1)?.id).toBe(6);
+    expect(status.summary).toMatchObject({ blocksSinceStart: 105, manualUnblocksSinceStart: 105 });
   });
 });

@@ -38,6 +38,7 @@ const WARNING_ACTIONS = new Set<string>([
   AuditAction.UserPermissionSet,
   AuditAction.AuthPasswordAdminReset,
   AuditAction.UserUnlock,
+  AuditAction.BadActorBlock,
 ])
 
 export function isDestructiveAuditAction(action: string): boolean {

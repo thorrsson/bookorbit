@@ -49,7 +49,7 @@ const ENTRIES = [
 const SUMMARY = {
   kinds: { all: 633, changes: 179, signins: 454, security: 29 },
   categories: { libraries: 37, users: 21 },
-  securityGroups: { failed: 1, accounts: 15, passwords: 3, permissions: 6, access: 4, links: 0 },
+  securityGroups: { failed: 1, accounts: 15, passwords: 3, permissions: 6, access: 4, links: 0, abuse: 0 },
   retentionDays: 90,
   oldestAt: '2026-08-15T04:32:57.206Z',
 }

@@ -24,7 +24,7 @@ function response(body: unknown, ok = true, headers: Record<string, string> = {}
 const SUMMARY = {
   kinds: { all: 10, changes: 4, signins: 6, security: 1 },
   categories: { libraries: 4 },
-  securityGroups: { failed: 1, accounts: 0, passwords: 0, permissions: 0, access: 0, links: 0 },
+  securityGroups: { failed: 1, accounts: 0, passwords: 0, permissions: 0, access: 0, links: 0, abuse: 0 },
   retentionDays: 90,
   oldestAt: '2026-08-15T04:32:57.206Z',
 }

@@ -27,6 +27,7 @@ const domainByResource: Record<AuditResource, AuditResourceDomain> = {
   [AuditResource.MetadataHttpProvider]: 'integrations',
   [AuditResource.Author]: 'people',
   [AuditResource.AppSettings]: 'settings',
+  [AuditResource.Security]: 'settings',
   [AuditResource.Genre]: 'metadata',
   [AuditResource.Tag]: 'metadata',
   [AuditResource.KoboDevice]: 'integrations',

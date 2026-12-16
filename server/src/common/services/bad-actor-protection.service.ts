@@ -1,11 +1,31 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
+import { EventEmitter } from 'node:events';
 import { BlockList, isIP } from 'node:net';
+
+import type {
+  BadActorActiveBlock,
+  BadActorBlockHistoryEntry,
+  BadActorBlockReason,
+  BadActorProtectionStatus,
+  UnblockBadActorResponse,
+} from '@bookorbit/types';
 
 import { badActorConfig } from '../../config/config';
 import { sanitizeLogValue } from '../utils/log-sanitize.utils';
 
-export type BadActorBlockReason = 'auth_failure' | 'not_found' | 'request_rate';
+export type { BadActorBlockReason } from '@bookorbit/types';
+
+export const BAD_ACTOR_BLOCKED_EVENT = 'bad_actor.blocked';
+
+export interface BadActorBlockedEvent {
+  ip: string;
+  reason: BadActorBlockReason;
+  blockedAt: number;
+  blockedUntil: number;
+  durationMs: number;
+  strikes: number;
+}
 
 export interface BadActorDecision {
   blocked: boolean;
@@ -16,6 +36,7 @@ export interface BadActorDecision {
 const ALLOWED: BadActorDecision = { blocked: false, retryAfterSeconds: 0 };
 const UNKNOWN_IP = 'unknown';
 const MAX_TRACKED_CLIENTS = 10_000;
+const MAX_RECENT_BLOCKS = 100;
 const ESCALATION_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_STRIKE_EXPONENT = 30;
 
@@ -31,11 +52,28 @@ interface ActorState {
   lastSeenAt: number;
 }
 
+interface BlockHistoryRecord {
+  id: number;
+  ip: string;
+  reason: BadActorBlockReason;
+  blockedAt: number;
+  blockedUntil: number;
+  durationMs: number;
+  strikes: number;
+  unblockedAt: number | null;
+  unblockedBy: string | null;
+}
+
 @Injectable()
-export class BadActorProtectionService {
+export class BadActorProtectionService extends EventEmitter {
   private readonly logger = new Logger(BadActorProtectionService.name);
   private readonly allowlist = new BlockList();
+  private readonly allowlistEntries: string[];
   private readonly clients = new Map<string, ActorState>();
+  private readonly recentBlocks: BlockHistoryRecord[] = [];
+  private nextHistoryId = 1;
+  private totalBlocks = 0;
+  private totalManualUnblocks = 0;
   private readonly enabled: boolean;
   private readonly windowMs: number;
   private readonly authFailureLimit: number;
@@ -45,7 +83,9 @@ export class BadActorProtectionService {
   private readonly maxBlockMs: number;
 
   constructor(@Inject(badActorConfig.KEY) config: ConfigType<typeof badActorConfig>) {
+    super();
     this.enabled = config.enabled;
+    this.allowlistEntries = [...config.allowlist];
     this.windowMs = config.windowMs;
     this.authFailureLimit = config.authFailureLimit;
     this.notFoundLimit = config.notFoundLimit;
@@ -87,6 +127,88 @@ export class BadActorProtectionService {
 
   recordNotFound(rawIp: string | undefined): void {
     this.recordEvent(rawIp, 'not_found');
+  }
+
+  unblock(rawIp: string, actorUsername: string): UnblockBadActorResponse {
+    const ip = normalizeClientIp(rawIp);
+    const now = Date.now();
+    const state = this.clients.get(ip);
+    if (!this.enabled || !state || state.blockedUntil <= now) {
+      if (state) this.settleExpiredBlock(state, now);
+      return { ip, unblocked: false };
+    }
+
+    const activeEntry = [...this.recentBlocks].reverse().find((entry) => entry.ip === ip && entry.unblockedAt === null && entry.blockedUntil > now);
+    if (activeEntry) {
+      activeEntry.unblockedAt = now;
+      activeEntry.unblockedBy = actorUsername;
+    }
+    this.clients.delete(ip);
+    this.totalManualUnblocks += 1;
+
+    this.logger.warn(
+      `[security.bad_actor] [end] ip="${sanitizeLogValue(ip)}" actor="${sanitizeLogValue(actorUsername)}" durationMs=0 - client unblocked manually`,
+    );
+    return { ip, unblocked: true };
+  }
+
+  getStatus(): BadActorProtectionStatus {
+    const now = Date.now();
+    const active: BadActorActiveBlock[] = [];
+    for (const [ip, state] of this.clients) {
+      if (state.blockedUntil <= now || !state.blockReason) continue;
+      active.push({
+        ip,
+        reason: state.blockReason,
+        blockedAt: new Date(state.lastBlockAt).toISOString(),
+        blockedUntil: new Date(state.blockedUntil).toISOString(),
+        retryAfterSeconds: Math.max(1, Math.ceil((state.blockedUntil - now) / 1000)),
+        strikes: state.strikes,
+        authFailures: state.authFailures,
+        notFoundHits: state.notFoundHits,
+        requests: state.requests,
+        lastSeenAt: new Date(state.lastSeenAt).toISOString(),
+      });
+    }
+    active.sort((a, b) => Date.parse(a.blockedUntil) - Date.parse(b.blockedUntil) || a.ip.localeCompare(b.ip));
+
+    return {
+      enabled: this.enabled,
+      config: {
+        windowSeconds: Math.round(this.windowMs / 1000),
+        authFailureLimit: this.authFailureLimit,
+        notFoundLimit: this.notFoundLimit,
+        requestLimit: this.requestLimit,
+        baseBlockSeconds: Math.round(this.baseBlockMs / 1000),
+        maxBlockSeconds: Math.round(this.maxBlockMs / 1000),
+        escalationWindowSeconds: Math.round(ESCALATION_WINDOW_MS / 1000),
+        allowlist: [...this.allowlistEntries],
+      },
+      summary: {
+        activeBlocks: active.length,
+        trackedClients: this.clients.size,
+        blocksSinceStart: this.totalBlocks,
+        manualUnblocksSinceStart: this.totalManualUnblocks,
+      },
+      active,
+      history: [...this.recentBlocks].reverse().map((entry) => this.historyEntry(entry, now)),
+    };
+  }
+
+  private historyEntry(entry: BlockHistoryRecord, now: number): BadActorBlockHistoryEntry {
+    const status = entry.unblockedAt !== null ? 'unblocked' : entry.blockedUntil > now ? 'active' : 'expired';
+    return {
+      id: entry.id,
+      ip: entry.ip,
+      reason: entry.reason,
+      blockedAt: new Date(entry.blockedAt).toISOString(),
+      blockedUntil: new Date(entry.blockedUntil).toISOString(),
+      durationMs: entry.durationMs,
+      strikes: entry.strikes,
+      status,
+      unblockedAt: entry.unblockedAt !== null ? new Date(entry.unblockedAt).toISOString() : null,
+      unblockedBy: entry.unblockedBy,
+    };
   }
 
   private recordEvent(rawIp: string | undefined, reason: BadActorBlockReason): void {
@@ -212,7 +334,28 @@ export class BadActorProtectionService {
     state.lastBlockAt = now;
     state.blockedUntil = now + durationMs;
     state.blockReason = reason;
-    this.resetWindow(state, now);
+
+    this.recentBlocks.push({
+      id: this.nextHistoryId++,
+      ip,
+      reason,
+      blockedAt: now,
+      blockedUntil: state.blockedUntil,
+      durationMs,
+      strikes,
+      unblockedAt: null,
+      unblockedBy: null,
+    });
+    if (this.recentBlocks.length > MAX_RECENT_BLOCKS) this.recentBlocks.shift();
+    this.totalBlocks += 1;
+    this.emit(BAD_ACTOR_BLOCKED_EVENT, {
+      ip,
+      reason,
+      blockedAt: now,
+      blockedUntil: state.blockedUntil,
+      durationMs,
+      strikes,
+    } satisfies BadActorBlockedEvent);
 
     this.logger.warn(
       `[security.bad_actor] [end] ip="${sanitizeLogValue(ip)}" reason=${reason} durationMs=0 blockDurationMs=${durationMs} strikes=${strikes} - client blocked`,
