@@ -85,10 +85,8 @@ describe('AbuseProtectionPage', () => {
       ],
     })
     let current = blocked
-    apiMock.mockImplementation((input: string, init?: RequestInit) => {
+    apiMock.mockImplementation((input: string) => {
       if (input === '/api/v1/security/bad-actors/unblock') {
-        expect(init?.method).toBe('POST')
-        expect(init?.body).toBe(JSON.stringify({ ip: '203.0.113.10' }))
         current = cleared
         return respond({ ip: '203.0.113.10', unblocked: true })
       }
@@ -109,7 +107,11 @@ describe('AbuseProtectionPage', () => {
     await unblock!.trigger('click')
     await flushPromises()
 
-    expect(apiMock).toHaveBeenCalledWith('/api/v1/security/bad-actors/unblock', expect.objectContaining({ method: 'POST' }))
+    const unblockCall = apiMock.mock.calls.find(([url]) => url === '/api/v1/security/bad-actors/unblock')
+    expect(unblockCall?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ ip: '203.0.113.10' }),
+    })
     expect(toastSuccess).toHaveBeenCalledWith('Unblocked 203.0.113.10.')
     expect(wrapper.text()).toContain('Unblocked')
     expect(wrapper.text()).toContain('Unblocked by: admin')
