@@ -565,6 +565,15 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         isVisible: anyPermission('manage_app_settings'),
       },
       {
+        id: 'abuse-protection',
+        routeName: 'settings-admin-abuse-protection',
+        labelKey: 'settings.admin.tabs.abuseProtection',
+        descriptionKey: 'settings.nav.descriptions.abuseProtection',
+        icon: Shield,
+        keywords: 'bad actor abuse block ip rate limit security firewall unblock',
+        isVisible: anyPermission(Permission.ManageAppSettings),
+      },
+      {
         id: 'audit-log',
         routeName: 'settings-admin-audit-log',
         labelKey: 'settings.system.tabs.audit-log',

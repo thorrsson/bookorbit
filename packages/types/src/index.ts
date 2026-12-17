@@ -1,4 +1,5 @@
 export * from "./audit";
+export * from "./bad-actor";
 export * from "./network-profile";
 export * from "./account-activity";
 export * from "./admin-reading";

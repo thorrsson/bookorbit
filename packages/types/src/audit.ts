@@ -8,6 +8,8 @@ export enum AuditAction {
   AuthPasswordReset = "auth.password.reset",
   AuthPasswordAdminReset = "auth.password.admin_reset",
   AuthSessionRevoke = "auth.session.revoke",
+  BadActorBlock = "security.bad_actor.block",
+  BadActorUnblock = "security.bad_actor.unblock",
   ApiKeyCreate = "auth.api_key.create",
   ApiKeyRename = "auth.api_key.rename",
   ApiKeyRegenerate = "auth.api_key.regenerate",
@@ -170,6 +172,7 @@ export enum AuditResource {
   MetadataHttpProvider = "metadata_http_provider",
   Author = "author",
   AppSettings = "app_settings",
+  Security = "security",
   Genre = "genre",
   Tag = "tag",
   KoboDevice = "kobo_device",
@@ -238,7 +241,7 @@ export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
 /** Action prefixes per category. The server filters with these and the client labels with them. */
 export const AUDIT_CATEGORY_PREFIXES: Record<Exclude<AuditCategory, "other">, readonly string[]> = {
-  access: ["auth.", "magic_link."],
+  access: ["auth.", "magic_link.", "security."],
   users: ["user.", "reading_insights."],
   libraries: ["library."],
   books: ["book.", "book_dock."],
@@ -302,6 +305,7 @@ export const AUDIT_SECURITY_GROUPS = {
     AuditAction.OidcIdentityLinked,
     AuditAction.OidcIdentityUnlinked,
   ],
+  abuse: [AuditAction.BadActorBlock, AuditAction.BadActorUnblock],
 } as const satisfies Record<string, readonly AuditAction[]>;
 export type AuditSecurityGroup = keyof typeof AUDIT_SECURITY_GROUPS;
 export const AUDIT_SECURITY_GROUP_KEYS = Object.keys(AUDIT_SECURITY_GROUPS) as AuditSecurityGroup[];

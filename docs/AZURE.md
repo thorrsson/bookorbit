@@ -2,7 +2,7 @@
 
 The default target is one Ubuntu 26.04 LTS VM running the existing app and PostgreSQL Compose stack, with Caddy for automatic HTTPS at **https://library.the3littlesisters.com**. A separate, opt-in target provisions Container Apps, managed PostgreSQL and Azure Files. Both targets use the same published application image, public hostname and container paths. No Azure resource is created or DNS record changed by CI or by installing the tooling.
 
-The tooling deploys the **core stack**, with optional private Kokoro CPU narration on the VM. Read-aloud conversion workers, download clients, private container registries, custom CA mounts and feature-specific environment overrides need additional deployment configuration. Unsupported runtime settings fail validation instead of being silently dropped.
+The tooling deploys the **core stack**, with optional private Kokoro CPU narration on the VM. Read-aloud conversion workers, download clients, private container registries, custom CA mounts and feature-specific environment overrides need additional deployment configuration. Unsupported runtime settings fail validation instead of being silently dropped. The application's built-in bad actor protection can be tuned in the VM runtime file with `BAD_ACTOR_PROTECTION_ENABLED`, `BAD_ACTOR_ALLOWLIST`, `BAD_ACTOR_WINDOW_SECS`, `BAD_ACTOR_AUTH_FAILURE_LIMIT`, `BAD_ACTOR_NOT_FOUND_LIMIT`, `BAD_ACTOR_REQUEST_LIMIT`, `BAD_ACTOR_BLOCK_SECS` and `BAD_ACTOR_MAX_BLOCK_SECS`.
 
 ## Prerequisites
 

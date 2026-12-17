@@ -107,6 +107,43 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...BASE_ENV, DISABLE_LOCAL_AUTH: 'maybe' })).toThrow('DISABLE_LOCAL_AUTH must be one of true/false/1/0/yes/no/on/off');
   });
 
+  it('accepts bad actor protection settings', () => {
+    expect(() =>
+      validateEnv({
+        ...BASE_ENV,
+        BAD_ACTOR_PROTECTION_ENABLED: 'false',
+        BAD_ACTOR_ALLOWLIST: '10.0.0.0/8, 192.0.2.5, 2001:db8::/32, ::1',
+        BAD_ACTOR_WINDOW_SECS: '600',
+        BAD_ACTOR_AUTH_FAILURE_LIMIT: '10',
+        BAD_ACTOR_NOT_FOUND_LIMIT: '20',
+        BAD_ACTOR_REQUEST_LIMIT: '1200',
+        BAD_ACTOR_BLOCK_SECS: '900',
+        BAD_ACTOR_MAX_BLOCK_SECS: '86400',
+      }),
+    ).not.toThrow();
+    expect(() => validateEnv({ ...BASE_ENV, BAD_ACTOR_ALLOWLIST: '' })).not.toThrow();
+  });
+
+  it.each(['not-an-ip', '10.0.0.0/33', '2001:db8::/129', '10.0.0.1/24/1', '10.0.0.1,', ',10.0.0.1'])(
+    'rejects invalid BAD_ACTOR_ALLOWLIST value %j',
+    (BAD_ACTOR_ALLOWLIST) => {
+      expect(() => validateEnv({ ...BASE_ENV, BAD_ACTOR_ALLOWLIST })).toThrow(
+        'BAD_ACTOR_ALLOWLIST must be a comma-separated list of IP addresses or CIDR ranges',
+      );
+    },
+  );
+
+  it.each([
+    ['BAD_ACTOR_WINDOW_SECS', '0'],
+    ['BAD_ACTOR_AUTH_FAILURE_LIMIT', '-1'],
+    ['BAD_ACTOR_NOT_FOUND_LIMIT', '1.5'],
+    ['BAD_ACTOR_REQUEST_LIMIT', 'abc'],
+    ['BAD_ACTOR_BLOCK_SECS', '0'],
+    ['BAD_ACTOR_MAX_BLOCK_SECS', '-5'],
+  ])('rejects invalid %s value %j', (key, value) => {
+    expect(() => validateEnv({ ...BASE_ENV, [key]: value })).toThrow();
+  });
+
   it('accepts boolean-like values for SWAGGER_ENABLED', () => {
     for (const SWAGGER_ENABLED of ['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']) {
       expect(() =>

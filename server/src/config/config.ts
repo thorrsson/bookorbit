@@ -113,6 +113,24 @@ export const oidcRuntimeConfig = registerAs('oidcRuntime', () => ({
   tokenExchangeTimeoutMs: parsePositiveInteger(process.env.OIDC_TOKEN_EXCHANGE_TIMEOUT_MS, 10_000),
 }));
 
+export const badActorConfig = registerAs('badActor', () => ({
+  enabled: parseBooleanFlag(process.env.BAD_ACTOR_PROTECTION_ENABLED, process.env.NODE_ENV !== 'test'),
+  allowlist: parseCsv(process.env.BAD_ACTOR_ALLOWLIST),
+  windowMs: parsePositiveInteger(process.env.BAD_ACTOR_WINDOW_SECS, 600) * 1000,
+  authFailureLimit: parsePositiveInteger(process.env.BAD_ACTOR_AUTH_FAILURE_LIMIT, 10),
+  notFoundLimit: parsePositiveInteger(process.env.BAD_ACTOR_NOT_FOUND_LIMIT, 20),
+  requestLimit: parsePositiveInteger(process.env.BAD_ACTOR_REQUEST_LIMIT, 1200),
+  baseBlockMs: parsePositiveInteger(process.env.BAD_ACTOR_BLOCK_SECS, 900) * 1000,
+  maxBlockMs: parsePositiveInteger(process.env.BAD_ACTOR_MAX_BLOCK_SECS, 86_400) * 1000,
+}));
+
+function parseCsv(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
 function parsePositiveInteger(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < 1) {

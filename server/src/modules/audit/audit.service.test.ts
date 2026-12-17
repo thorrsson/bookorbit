@@ -202,7 +202,7 @@ describe('AuditService', () => {
     auditRepository.summarize.mockResolvedValue({
       kinds: { all: 10, changes: 4, signins: 6, security: 2 },
       categories: { access: 6, libraries: 4 },
-      securityGroups: { failed: 1, accounts: 1, passwords: 0, permissions: 0, access: 0, links: 0 },
+      securityGroups: { failed: 1, accounts: 1, passwords: 0, permissions: 0, access: 0, links: 0, abuse: 0 },
       oldestAt: new Date('2026-08-15T04:32:57.000Z'),
     });
 
@@ -212,7 +212,7 @@ describe('AuditService', () => {
     expect(summary).toEqual({
       kinds: { all: 10, changes: 4, signins: 6, security: 2 },
       categories: { access: 6, libraries: 4 },
-      securityGroups: { failed: 1, accounts: 1, passwords: 0, permissions: 0, access: 0, links: 0 },
+      securityGroups: { failed: 1, accounts: 1, passwords: 0, permissions: 0, access: 0, links: 0, abuse: 0 },
       retentionDays: 30,
       oldestAt: '2026-08-15T04:32:57.000Z',
     });

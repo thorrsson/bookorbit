@@ -1533,7 +1533,8 @@
         "oidc": "OIDC / SSO",
         "tts": "Text-to-Speech",
         "server-fonts": "Server Fonts",
-        "api-keys": "API keys"
+        "api-keys": "API keys",
+        "abuseProtection": "Abuse Protection"
       },
       "tts": {
         "title": "Providers",
@@ -1759,6 +1760,74 @@
           "renameTaken": "{name} already has a file at the same weight and style"
         },
         "loadFailed": "This browser can't load it"
+      },
+      "abuseProtection": {
+        "title": "Abuse Protection",
+        "subtitle": "Blocked addresses and current front-door limits. This state is kept in memory and resets when the server restarts.",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing...",
+        "loadFailed": "Could not load abuse protection status.",
+        "unblockFailed": "Could not unblock {ip}.",
+        "unblocked": "Unblocked {ip}.",
+        "notBlocked": "{ip} is no longer blocked.",
+        "disabledNotice": "Abuse protection is disabled. No addresses are being tracked or blocked.",
+        "summary": {
+          "activeBlocks": "Active blocks",
+          "trackedClients": "Tracked addresses",
+          "blocksSinceStart": "Blocks since restart",
+          "manualUnblocks": "Manual unblocks"
+        },
+        "active": {
+          "title": "Active blocks",
+          "empty": "No addresses are currently blocked.",
+          "ip": "IP address",
+          "reason": "Reason",
+          "blockedAt": "Blocked at",
+          "blockedUntil": "Blocked until",
+          "retryAfter": "Retry after",
+          "strikes": "Strikes",
+          "signals": "Signals",
+          "actions": "Actions",
+          "unblock": "Unblock",
+          "unblocking": "Unblocking...",
+          "retrySeconds": "{count, plural, one {# second} other {# seconds}}",
+          "signalsSummary": "{auth} failed sign-ins, {notFound} unknown routes, {requests} requests"
+        },
+        "history": {
+          "title": "Recent blocks",
+          "hint": "The last 100 automatic blocks since the server restarted. Persistent history is available in the audit log.",
+          "empty": "No blocks have been recorded since the server restarted.",
+          "status": "Status",
+          "duration": "Duration",
+          "unblockedBy": "Unblocked by",
+          "statuses": {
+            "active": "Active",
+            "expired": "Expired",
+            "unblocked": "Unblocked"
+          }
+        },
+        "reasons": {
+          "auth_failure": "Failed sign-in",
+          "not_found": "Unknown route",
+          "request_rate": "Request flood"
+        },
+        "limits": {
+          "title": "Current limits",
+          "hint": "Configured through BAD_ACTOR_* environment variables on the server.",
+          "window": "Observation window",
+          "windowValue": "{seconds} seconds",
+          "authFailures": "Failed sign-in limit",
+          "notFound": "Unknown route limit",
+          "requests": "Request limit",
+          "baseBlock": "Base block duration",
+          "maxBlock": "Maximum block duration",
+          "escalationWindow": "Repeat-block escalation window",
+          "durationSeconds": "{seconds} seconds",
+          "durationMinutes": "{minutes} minutes",
+          "durationHours": "{hours} hours",
+          "allowlist": "Allowlist",
+          "allowlistEmpty": "None"
+        }
       }
     },
     "common": {
@@ -4424,7 +4493,8 @@
         "readerTts": "Read-aloud voice, speed, and narration defaults.",
         "adminTts": "Text-to-speech engines available to every reader on this server.",
         "apiKeys": "Keys that let scripts and other apps use TLS Library as you.",
-        "adminApiKeys": "Allow API keys on this server and limit how long they last."
+        "adminApiKeys": "Allow API keys on this server and limit how long they last.",
+        "abuseProtection": "Blocked addresses, active limits, and manual unblocking."
       },
       "backToApp": "Back to library",
       "pageDescriptions": {
@@ -4473,7 +4543,8 @@
         "admin-tts": "The text-to-speech engines readers can use for read-aloud, the voices offered from each, and the order they appear in.",
         "book-dock": "The Book Dock drop folder, automatic metadata fetching for new files, and the score at which files are finalized on their own.",
         "server-fonts": "Upload fonts once for every reader on this server. Each reader can still hide any of them.",
-        "audit-log": "A searchable record of who changed what and when, filterable by event, person, affected item and date."
+        "audit-log": "A searchable record of who changed what and when, filterable by event, person, affected item and date.",
+        "abuse-protection": "See which client addresses the front door has blocked, why they were blocked, which limits are active, and manually unblock legitimate users."
       }
     },
     "field": {
@@ -5691,7 +5762,8 @@
       "OidcIdentity": "OIDC identity",
       "MagicLinkToken": "Magic link",
       "ReadingInsightsProfile": "Reading insights profile",
-      "ApiKey": "API key"
+      "ApiKey": "API key",
+      "Security": "Security"
     },
     "actionLabels": {
       "AuthRegister": "Register account",
@@ -5827,7 +5899,9 @@
       "ApiKeyRename": "Renamed API key",
       "ApiKeyRegenerate": "Regenerated API key",
       "ApiKeyRevoke": "Revoked API key",
-      "ApiKeyRevokeAll": "Revoked all API keys"
+      "ApiKeyRevokeAll": "Revoked all API keys",
+      "BadActorBlock": "Block IP address",
+      "BadActorUnblock": "Unblock IP address"
     },
     "views": {
       "label": "Show",
@@ -5876,7 +5950,8 @@
       "passwords": "Passwords",
       "permissions": "Permissions",
       "access": "Library access",
-      "links": "Sign-in links"
+      "links": "Sign-in links",
+      "abuse": "Abuse protection"
     },
     "day": {
       "today": "Today",
@@ -15399,7 +15474,8 @@
       "oidc": "OIDC / SSO",
       "server-fonts": "Server Fonts",
       "tts": "Text-to-Speech",
-      "api-keys": "API Keys"
+      "api-keys": "API Keys",
+      "abuse-protection": "Abuse Protection"
     },
     "system": {
       "file-naming": "File Naming",

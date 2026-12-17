@@ -54,6 +54,42 @@ class AzureDeploymentTest < Minitest::Test
     assert_raises(ArgumentError) { AzureConfig.validate_env(@env_file, 'vm') }
   end
 
+  def test_bad_actor_settings_are_supported_and_validated
+    @env['BAD_ACTOR_PROTECTION_ENABLED'] = 'true'
+    @env['BAD_ACTOR_ALLOWLIST'] = '10.0.0.0/8,192.0.2.5,2001:db8::/32'
+    @env['BAD_ACTOR_WINDOW_SECS'] = '600'
+    @env['BAD_ACTOR_AUTH_FAILURE_LIMIT'] = '10'
+    @env['BAD_ACTOR_NOT_FOUND_LIMIT'] = '20'
+    @env['BAD_ACTOR_REQUEST_LIMIT'] = '1200'
+    @env['BAD_ACTOR_BLOCK_SECS'] = '900'
+    @env['BAD_ACTOR_MAX_BLOCK_SECS'] = '86400'
+    write_env
+    assert_equal 'true', AzureConfig.validate_env(@env_file, 'vm')['BAD_ACTOR_PROTECTION_ENABLED']
+
+    @env['BAD_ACTOR_PROTECTION_ENABLED'] = 'maybe'
+    write_env
+    assert_raises(ArgumentError) { AzureConfig.validate_env(@env_file, 'vm') }
+    @env['BAD_ACTOR_PROTECTION_ENABLED'] = 'true'
+
+    ['not-an-ip', '10.0.0.1,'].each do |value|
+      @env['BAD_ACTOR_ALLOWLIST'] = value
+      write_env
+      assert_raises(ArgumentError) { AzureConfig.validate_env(@env_file, 'vm') }
+    end
+    @env['BAD_ACTOR_ALLOWLIST'] = '10.0.0.0/8'
+    write_env
+
+    %w[BAD_ACTOR_WINDOW_SECS BAD_ACTOR_AUTH_FAILURE_LIMIT BAD_ACTOR_NOT_FOUND_LIMIT BAD_ACTOR_REQUEST_LIMIT
+       BAD_ACTOR_BLOCK_SECS BAD_ACTOR_MAX_BLOCK_SECS].each do |key|
+      original = @env[key]
+      @env[key] = '0'
+      write_env
+      assert_raises(ArgumentError) { AzureConfig.validate_env(@env_file, 'vm') }
+      @env[key] = original
+      write_env
+    end
+  end
+
   def test_vm_plan_rejects_unrestricted_ssh
     path = File.join(@tmp, 'vm.json')
     document = JSON.parse(File.read(File.join(REPO, 'infra/azure/vm.parameters.example.json')))

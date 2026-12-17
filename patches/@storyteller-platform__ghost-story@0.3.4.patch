@@ -12,3 +12,36 @@ index b8a491d..0e9019f 100644
      }
      else {
          throw new Error(`Unsupport platform ${platform}`);
+diff --git a/dist/cli/install.js b/dist/cli/install.js
+--- a/dist/cli/install.js
++++ b/dist/cli/install.js
+@@ -1,10 +1,8 @@
+ /* eslint-disable no-console */
+ import { createHash } from "node:crypto";
+-import { createReadStream, createWriteStream, existsSync, statSync, } from "node:fs";
++import { createWriteStream, existsSync, statSync, } from "node:fs";
+ import { mkdir, rm } from "node:fs/promises";
+ import path from "node:path";
+-import { pipeline } from "node:stream/promises";
+-import { createGunzip } from "node:zlib";
+ import chalk from "chalk";
+ import { Presets, SingleBar } from "cli-progress";
+ import { extract } from "tar";
+@@ -138,7 +136,7 @@
+         console.log(`Extracting to ${installDir}`);
+     }
+     await mkdir(installDir, { recursive: true });
+-    await pipeline(createReadStream(tarballPath), createGunzip(), extract({ cwd: installDir, strip: 1 }));
++    await extract({ file: tarballPath, cwd: installDir, strip: 1 });
+     await rm(tmpDir, { recursive: true }).catch(() => { });
+     if (printOutput) {
+         console.log(`whisper.cpp (${variant}) installed successfully`);
+@@ -220,7 +218,7 @@
+         console.log(`Extracting CoreML model to ${modelDir}`);
+     }
+     await mkdir(modelDir, { recursive: true });
+-    await pipeline(createReadStream(tarballPath), createGunzip(), extract({ cwd: modelDir }));
++    await extract({ file: tarballPath, cwd: modelDir });
+     await rm(tmpDir, { recursive: true }).catch(() => { });
+     if (printOutput) {
+         console.log(`CoreML model ${model} installed successfully`);
