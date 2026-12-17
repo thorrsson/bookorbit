@@ -28,6 +28,7 @@ overrides:
   "undici@>=8.0.0 <8.12.2": ^8.12.3
   ws: ^8.23.1
   "zod@>=4.0.0 <4.6.6": ^4.6.7
+  "tar@>=7.0.0 <8.0.2": ^8.1.9
 packageExtensions:
   "@embedpdf/utils@2.15.1":
     dependencies:
